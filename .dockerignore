@@ -1,0 +1,26 @@
+
+# Exclude training inputs, interpreter caches, environment directories, and Git.
+/air_quality.csv
+/train_model.ipynb
+**/__pycache__/
+*.py[cod]
+**/.ipynb_checkpoints/
+.venv/
+**/.venv/
+venv/
+**/venv/
+env/
+**/env/
+.git/
+**/.git/
+*.log
+*.tmp
+*.temp
+
+# Keep the production build context limited to files used by the app.
+*
+!Dockerfile
+!requirements.txt
+!app.py
+!models/
+!models/**
