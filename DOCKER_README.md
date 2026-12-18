@@ -1,6 +1,6 @@
 # Docker deployment
 
-The Streamlit application runs in the `air-quality-app` container on port 8501. The image uses Python 3.11 and the pinned dependencies in `requirements.txt`. It copies `app.py` and the runtime files from `models/`; it excludes the original training dataset and notebook. No model training occurs at startup, and the app has no persistent writable data, so Compose does not mount a volume.
+The Streamlit application runs in the `air-quality-app` container on port 8501, with a Prometheus metrics endpoint on port 8000. Prometheus and Grafana run in their own containers with persistent named volumes. The image uses Python 3.11 and the pinned dependencies in `requirements.txt`. It copies `app.py`, `app_metrics.py`, and the runtime files from `models/`; it excludes the original training dataset and notebook. No model training occurs at startup, and the app has no persistent writable data, so Compose does not mount a volume for it.
 
 ## Dependency compatibility
 
@@ -25,6 +25,23 @@ docker compose up -d --build
 ```
 
 Open [http://localhost:8501](http://localhost:8501). Compose marks the container healthy after Streamlit responds to its health endpoint.
+
+## Monitoring
+
+Compose also starts Prometheus and Grafana alongside the app:
+
+| Service | URL | Purpose |
+| --- | --- | --- |
+| Streamlit | [http://localhost:8501](http://localhost:8501) | Application UI |
+| App metrics | [http://localhost:8000/metrics](http://localhost:8000/metrics) | Raw Prometheus exposition endpoint |
+| Prometheus | [http://localhost:9090](http://localhost:9090) | Scrapes the app every 15 seconds |
+| Grafana | [http://localhost:3000](http://localhost:3000) | Pre-provisioned dashboard |
+
+Grafana uses the default credentials `admin` / `admin` unless `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` are set in `.env`. The Prometheus datasource and the "Air Quality App - Prometheus Monitoring" dashboard are provisioned automatically from `monitoring/grafana/provisioning` and `monitoring/grafana/dashboards`; no manual setup is needed.
+
+The app exports `airquality_*` metrics for uptime, page views, prediction count, prediction value distribution, prediction latency, errors, model metadata, and dataset statistics. Standard Python process metrics (CPU, memory, GC) are included as well. Prometheus and Grafana data persist in named volumes, so `docker compose down` keeps history; add `-v` to remove it.
+
+To change the exposed ports or Grafana credentials, copy `.env.example` to `.env` and edit `METRICS_HOST_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `GRAFANA_ADMIN_USER`, and `GRAFANA_ADMIN_PASSWORD`.
 
 Check its state:
 
