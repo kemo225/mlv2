@@ -6,7 +6,9 @@ ENV PYTHONUNBUFFERED=1 \
     HOME=/home/app \
     MPLCONFIGDIR=/tmp/matplotlib \
     STREAMLIT_SERVER_HEADLESS=true \
-    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    METRICS_PORT=8000 \
+    METRICS_ADDRESS=0.0.0.0
 
 WORKDIR /app
 
@@ -23,10 +25,11 @@ RUN groupadd --system --gid 10001 app \
     && chown -R app:app /home/app /tmp/matplotlib
 
 COPY --chown=app:app app.py /app/app.py
+COPY --chown=app:app app_metrics.py /app/app_metrics.py
 COPY --chown=app:app models/ /app/models/
 
 USER app
 
-EXPOSE 8501
+EXPOSE 8501 8000
 
 CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--server.fileWatcherType=none", "--browser.gatherUsageStats=false"]

@@ -1,11 +1,14 @@
 from pathlib import Path
 import logging
+import time
 
 import joblib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
+
+import app_metrics
 
 
 # ---------------------------------------------------------
@@ -21,6 +24,7 @@ st.set_page_config(
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"
 logger = logging.getLogger(__name__)
+app_metrics.start_metrics_server()
 
 
 # ---------------------------------------------------------
@@ -181,6 +185,7 @@ def require_file(filename: str) -> Path:
     path = MODEL_DIR / filename
     if not path.is_file():
         logger.error("Required application file is missing: %s", path)
+        app_metrics.record_error("missing_file")
         st.error(
             f"Required file not found: `{path}`. "
             "Make sure the `models` folder is next to `app.py` and contains all project files."
@@ -195,6 +200,7 @@ def load_serialized_artifact(filename: str):
         return joblib.load(path)
     except Exception as error:
         logger.exception("Could not load required model artifact %s", path)
+        app_metrics.record_error("model_load")
         st.error(
             f"Could not load required model artifact `{path}`: {error}. "
             "Check that the artifact is intact and that the installed Python, NumPy, "
@@ -241,8 +247,12 @@ features = load_features()
 best_model_name = load_best_model_name()
 
 if "aqi" not in df.columns:
+    app_metrics.record_error("invalid_dataset")
     st.error("The dataset does not contain the required `aqi` column.")
     st.stop()
+
+app_metrics.record_dataset(df)
+app_metrics.record_model(best_model_name)
 
 
 # ---------------------------------------------------------
@@ -306,6 +316,7 @@ page_content = {
 }
 
 heading, description = page_content[page]
+app_metrics.record_page_view(page)
 st.markdown(
     f"""
     <div class="hero">
@@ -430,9 +441,13 @@ elif page == "AQI Prediction":
 
     st.markdown("---")
     if st.button("✨  Predict AQI", use_container_width=True):
+        prediction_started = time.perf_counter()
         try:
             input_df = pd.DataFrame([input_values])[list(features)]
             prediction_value = float(best_model.predict(input_df)[0])
+            app_metrics.record_prediction(
+                prediction_value, time.perf_counter() - prediction_started
+            )
 
             if prediction_value <= 50:
                 category = "Good"
@@ -480,6 +495,7 @@ elif page == "AQI Prediction":
             )
             st.caption(f"Model used: {best_model_name}")
         except Exception as error:
+            app_metrics.record_error("prediction")
             st.error(f"Prediction could not be completed: {error}")
 
 
